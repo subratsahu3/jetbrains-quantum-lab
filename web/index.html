@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>JetBrains Quantum Lab — Research OS</title>
+<style>
+  :root { --bg:#060913; --card:#0f1629; --raised:#16203a; --line:rgba(255,255,255,0.09); --text:#eef2ff; --muted:#94a3b8; --cyan:#06b6d4; --violet:#8b5cf6; --green:#10b981; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:'Segoe UI',system-ui,sans-serif; padding:24px 18px 60px; line-height:1.5; }
+  .wrap { max-width:1080px; margin:0 auto; display:flex; flex-direction:column; gap:18px; }
+  header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:1px solid var(--line); padding-bottom:14px; }
+  h1 { font-size:22px; font-weight:600; }
+  .pill { font-family:Consolas,monospace; font-size:12px; padding:4px 10px; border-radius:999px; background:rgba(139,92,246,0.14); border:1px solid rgba(139,92,246,0.4); color:#c4b5fd; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; display:flex; flex-direction:column; gap:10px; }
+  h2 { font-size:15px; font-weight:600; color:#e2e8f0; }
+  canvas { width:100%; height:220px; background:#090d1a; border:1px solid var(--line); border-radius:10px; }
+  .controls { display:flex; gap:12px; align-items:center; font-size:12.5px; color:var(--muted); flex-wrap:wrap; }
+  input[type=range] { accent-color:var(--cyan); }
+  .paper { background:var(--raised); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .paper a { color:var(--cyan); text-decoration:none; font-size:12px; font-family:Consolas,monospace; margin-right:10px; }
+  .meta { font-size:12px; color:var(--muted); font-family:Consolas,monospace; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>JetBrains Quantum Lab &middot; Research OS</h1>
+      <div style="color:var(--muted);font-size:13px;">ChemRust (RustRover) &middot; Q-Reactor (CLion) &middot; API (PyCharm Pro) &middot; SQLite (DataGrip) &middot; UI (WebStorm) &middot; Plugin (IntelliJ)</div>
+    </div>
+    <span class="pill">subratsahu.me &middot; XG9OYUMEXF</span>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Q-Reactor: Lyapunov Free-Energy Decay F(x)</h2>
+      <div class="controls">
+        <label>k<sub>f</sub>: <span id="kf-val">0.35</span> <input id="kf" type="range" min="0.1" max="0.9" step="0.05" value="0.35" /></label>
+        <label>k<sub>r</sub>: <span id="kr-val">0.25</span> <input id="kr" type="range" min="0.05" max="0.8" step="0.05" value="0.25" /></label>
+      </div>
+      <canvas id="lyap" width="520" height="220"></canvas>
+      <div class="meta" id="lyap-meta"></div>
+    </section>
+
+    <section class="card">
+      <h2>ChemRust: Lorentzian Raman / IR Spectrum</h2>
+      <div class="controls"><span>Simulated peaks: 670, 1000, 1380, 1605 cm<sup>&minus;1</sup></span></div>
+      <canvas id="raman" width="520" height="220"></canvas>
+      <div class="meta">Lorentzian band synthesis synced with SpecLab (PyPI v0.2.0)</div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Indexed Research Papers &amp; Toolkits (SQLite / DataGrip)</h2>
+    <div class="grid" id="papers"></div>
+  </section>
+</div>
+
+<script>
+function drawSeries(canvas, xs, ys, color, fill) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height, pad = 28;
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad + (h - 2 * pad) * (i / 4);
+    ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(w - pad, y); ctx.stroke();
+  }
+  const xmin = Math.min(...xs), xmax = Math.max(...xs);
+  const ymin = 0, ymax = Math.max(...ys, 0.001) * 1.08;
+  const px = x => pad + (w - 2 * pad) * ((x - xmin) / (xmax - xmin || 1));
+  const py = y => h - pad - (h - 2 * pad) * ((y - ymin) / (ymax - ymin || 1));
+  ctx.beginPath();
+  xs.forEach((x, i) => i ? ctx.lineTo(px(x), py(ys[i])) : ctx.moveTo(px(x), py(ys[i])));
+  ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.stroke();
+  ctx.lineTo(px(xs[xs.length - 1]), h - pad); ctx.lineTo(px(xs[0]), h - pad); ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill();
+}
+
+async function refreshLyap() {
+  const kf = document.getElementById('kf').value;
+  const kr = document.getElementById('kr').value;
+  document.getElementById('kf-val').textContent = kf;
+  document.getElementById('kr-val').textContent = kr;
+  const r = await fetch(`/api/sim/lyapunov?k_f=${kf}&k_r=${kr}`);
+  const d = await r.json();
+  drawSeries(document.getElementById('lyap'), d.points.map(p => p.t), d.points.map(p => p.F), '#06b6d4', 'rgba(6,182,212,0.16)');
+  document.getElementById('lyap-meta').textContent = `Equilibrium: S*=${d.equilibrium.S}, A*=${d.equilibrium.A}, C*=${d.equilibrium.C}`;
+}
+
+async function loadAll() {
+  await refreshLyap();
+  const rr = await fetch('/api/sim/raman');
+  const rd = await rr.json();
+  drawSeries(document.getElementById('raman'), rd.wavenumbers, rd.intensity, '#8b5cf6', 'rgba(139,92,246,0.18)');
+  const pr = await fetch('/api/papers');
+  const papers = await pr.json();
+  document.getElementById('papers').innerHTML = papers.map(p => `
+    <div class="paper">
+      <div class="meta">${p.domain} &middot; ${p.published_date}${p.doi ? ' &middot; DOI ' + p.doi : ''}</div>
+      <div style="font-weight:600;margin:4px 0;">${p.title}</div>
+      <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px;">${p.summary}</div>
+      <a href="${p.record_url}" target="_blank" rel="noopener">Record &#8599;</a>
+      <a href="${p.github_url}" target="_blank" rel="noopener">GitHub &#8599;</a>
+    </div>`).join('');
+}
+
+document.getElementById('kf').addEventListener('input', refreshLyap);
+document.getElementById('kr').addEventListener('input', refreshLyap);
+loadAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+[package]
+name = "chemrust-sim"
+version = "0.1.0"
+edition = "2021"
+description = "Exact Gillespie SSA chemical kinetics and synthetic Raman spectrum engine"
+license = "MIT"
+
+[dependencies]

@@ -5,3 +5,9 @@ build/
 .gradle/
 .idea/
 db/*.sqlite
+
+# Security & cache hygiene
+.env
+.env.*
+!.env.example
+security-artifacts/
